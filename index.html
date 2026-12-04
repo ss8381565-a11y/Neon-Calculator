@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Neon Calculator</title>
+<meta name="theme-color" content="#050b1f">
+<meta name="description" content="A simple, fast calculator with history. Works offline.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{font-family:"Segoe UI",Roboto,Arial,sans-serif;color:#f2f6ff;background:radial-gradient(circle at 15% 0%,#14357a 0,transparent 45%),radial-gradient(circle at 100% 100%,#2a1466 0,transparent 45%),linear-gradient(160deg,#050b1f,#0a1536 60%,#07102a);background-attachment:fixed;display:flex;justify-content:center;touch-action:manipulation}
+.app{width:100%;max-width:440px;min-height:100%;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px}
+.display{position:relative;background:linear-gradient(180deg,#071230,#050c24);border:1px solid #1c56c4;border-radius:20px;padding:16px 18px 14px;box-shadow:0 0 24px rgba(30,120,255,.18),inset 0 0 18px rgba(20,80,200,.12);min-height:150px;display:flex;flex-direction:column;justify-content:flex-end;text-align:right;overflow:hidden}
+.expr{color:#9fb6dd;font-size:clamp(16px,4.6vw,21px);min-height:28px;overflow-x:auto;white-space:nowrap;scrollbar-width:none}
+.expr::-webkit-scrollbar{display:none}
+.result{font-size:clamp(46px,15vw,68px);font-weight:700;line-height:1.1;margin-top:4px;white-space:nowrap;font-variant-numeric:tabular-nums;text-shadow:0 0 14px rgba(70,140,255,.45)}
+.result.m{font-size:clamp(36px,12vw,54px)}
+.result.s{font-size:clamp(28px,9vw,40px)}
+.result.xs{font-size:clamp(22px,7vw,30px)}
+.result.err{font-size:clamp(22px,7vw,30px);color:#ff9cae;text-shadow:none}
+.back{position:absolute;left:10px;top:10px;border:1px solid #24427d;background:#0a1a40;color:#bcd2fa;border-radius:10px;width:44px;height:36px;font-size:18px;cursor:pointer}
+.keys{display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(5,minmax(58px,1fr));gap:11px;flex:1;max-height:430px}
+button.k{border:1px solid #28407a;border-radius:16px;background:linear-gradient(180deg,#16244a,#0f1a38);color:#f4f7ff;font-size:clamp(24px,7vw,31px);font-weight:600;cursor:pointer;font-family:inherit;transition:transform .08s,filter .15s}
+button.k:active{transform:scale(.95);filter:brightness(1.3)}
+button.k:focus-visible,.back:focus-visible,.clear:focus-visible,.hitem:focus-visible{outline:2px solid #6cb2ff;outline-offset:2px}
+button.k.fn{background:linear-gradient(180deg,#1b2d5e,#13204a);color:#cfe0ff}
+button.k.clr{background:linear-gradient(180deg,#a355ff,#6f2ae0);border-color:#b57bff;color:#fff}
+button.k.op{background:linear-gradient(180deg,#1f86ff,#0f5ee0);border-color:#4aa0ff;color:#fff}
+button.k.eq{background:linear-gradient(180deg,#a64bff,#6b22e8);border-color:#bb82ff;color:#fff;grid-column:4;grid-row:4/6;font-size:clamp(32px,9vw,40px)}
+button.k.zero{grid-column:1/3}
+.history{background:rgba(9,20,50,.92);border:1px solid #1d3f86;border-radius:18px;padding:14px 14px 10px}
+.hhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.hhead h2{font-size:17px;font-weight:600;color:#dbe8ff}
+.clear{border:1px solid #2f7fe0;background:transparent;color:#8fc2ff;border-radius:9px;padding:6px 14px;font-size:14px;cursor:pointer}
+.hlist{max-height:132px;overflow-y:auto;display:flex;flex-direction:column}
+.hitem{display:flex;justify-content:space-between;gap:12px;width:100%;background:transparent;border:0;border-top:1px solid #16306a;color:#e6efff;padding:10px 4px;font-size:16px;font-family:inherit;cursor:pointer;text-align:left}
+.hitem span:first-child{color:#a9bde0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hitem span:last-child{font-weight:600;font-variant-numeric:tabular-nums}
+.hempty{color:#8aa0c8;font-size:14px;padding:12px 4px}
+.foot{text-align:center;font-size:12px;color:#7f95bd;padding-bottom:4px}
+.foot a{color:#8fc2ff}
+@media(prefers-reduced-motion:reduce){button.k{transition:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <section class="display" aria-label="Display">
+    <button class="back" id="back" type="button" aria-label="Delete last digit">⌫</button>
+    <div class="expr" id="expr" aria-hidden="true"></div>
+    <div class="result" id="result" role="status" aria-live="polite">0</div>
+  </section>
+
+  <section class="keys" aria-label="Calculator keys">
+    <button class="k clr" data-k="C" aria-label="Clear">C</button>
+    <button class="k fn" data-k="%" aria-label="Percent">%</button>
+    <button class="k fn" data-k="÷" aria-label="Divide">÷</button>
+    <button class="k op" data-k="×" aria-label="Multiply">×</button>
+    <button class="k" data-k="7">7</button>
+    <button class="k" data-k="8">8</button>
+    <button class="k" data-k="9">9</button>
+    <button class="k op" data-k="−" aria-label="Subtract">−</button>
+    <button class="k" data-k="4">4</button>
+    <button class="k" data-k="5">5</button>
+    <button class="k" data-k="6">6</button>
+    <button class="k op" data-k="+" aria-label="Add">+</button>
+    <button class="k" data-k="1">1</button>
+    <button class="k" data-k="2">2</button>
+    <button class="k" data-k="3">3</button>
+    <button class="k eq" data-k="=" aria-label="Equals">=</button>
+    <button class="k zero" data-k="0">0</button>
+    <button class="k" data-k="." aria-label="Decimal point">.</button>
+  </section>
+
+  <section class="history" aria-label="History">
+    <div class="hhead"><h2>History</h2><button class="clear" id="clear" type="button">Clear</button></div>
+    <div class="hlist" id="hlist"></div>
+  </section>
+
+  <p class="foot">Works offline &bull; No ads &bull; <a href="privacy.html">Privacy Policy</a></p>
+</div>
+
+<script>
+/* ===== ENGINE ===== */
+const OPS = ["+", "−", "×", "÷"];
+const isOp = t => OPS.indexOf(t) !== -1;
+
+function compute(tokens) {
+  const t = tokens.slice();
+  while (t.length && isOp(t[t.length - 1])) t.pop();
+  if (!t.length) return 0;
+  const a = [];
+  for (let i = 0; i < t.length; i++) {
+    if (isOp(t[i])) a.push(t[i]); else a.push(parseFloat(t[i]));
+  }
+  const b = [a[0]];
+  for (let i = 1; i < a.length; i += 2) {
+    const op = a[i], n = a[i + 1];
+    if (op === "×") b[b.length - 1] = b[b.length - 1] * n;
+    else if (op === "÷") {
+      if (n === 0) throw new Error("Cannot divide by 0");
+      b[b.length - 1] = b[b.length - 1] / n;
+    } else { b.push(op); b.push(n); }
+  }
+  let r = b[0];
+  for (let i = 1; i < b.length; i += 2) r = b[i] === "+" ? r + b[i + 1] : r - b[i + 1];
+  return r;
+}
+
+function cleanNumber(n) {
+  if (!isFinite(n)) throw new Error("Number too large");
+  let v = parseFloat(n.toPrecision(12));
+  if (Object.is(v, -0)) v = 0;
+  let s = String(v);
+  if (/e/i.test(s) || Math.abs(v) >= 1e15) s = v.toExponential(6).replace(/\.?0+e/, "e");
+  return s;
+}
+
+function group(s) {
+  if (/e/i.test(s)) return s;
+  const neg = s[0] === "-";
+  if (neg) s = s.slice(1);
+  const p = s.split(".");
+  p[0] = p[0].replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return (neg ? "-" : "") + p.join(".");
+}
+/* ===== END ENGINE ===== */
+
+const $ = id => document.getElementById(id);
+const exprEl = $("expr"), resEl = $("result"), listEl = $("hlist");
+
+let tokens = [];       // finished parts, e.g. ["245","+"]
+let entry = "0";       // number being typed
+let typing = false;    // true once a digit has been typed for the current number
+let done = false;      // true right after "="
+let failed = false;
+let history = loadHistory();
+
+function loadHistory() {
+  try {
+    const h = JSON.parse(localStorage.getItem("neonCalcHistory"));
+    if (!Array.isArray(h)) return [];
+    return h.filter(x => x && typeof x.e === "string" && typeof x.r === "string").slice(0, 30);
+  } catch (e) { return []; }
+}
+function saveHistory() {
+  try { localStorage.setItem("neonCalcHistory", JSON.stringify(history)); } catch (e) {}
+}
+
+function show() {
+  const parts = tokens.map(t => isOp(t) ? t : group(t));
+  exprEl.textContent = parts.join(" ") + (done ? " =" : "");
+  exprEl.scrollLeft = exprEl.scrollWidth;
+  if (failed) {
+    resEl.textContent = entry;
+    resEl.className = "result err";
+    return;
+  }
+  const txt = group(entry);
+  resEl.textContent = txt;
+  const n = txt.length;
+  resEl.className = "result" + (n > 14 ? " xs" : n > 11 ? " s" : n > 8 ? " m" : "");
+}
+
+function reset() { tokens = []; entry = "0"; typing = false; done = false; failed = false; }
+
+function press(k) {
+  if (failed) reset();
+
+  if (/^\d$/.test(k)) {
+    if (done) reset();
+    if (!typing || entry === "0") entry = k; else if (entry.replace(/[-.]/g, "").length < 15) entry += k;
+    typing = true;
+  } else if (k === ".") {
+    if (done) reset();
+    if (!typing) { entry = "0."; typing = true; } else if (entry.indexOf(".") === -1) entry += ".";
+  } else if (OPS.indexOf(k) !== -1) {
+    if (done) { tokens = []; done = false; }
+    if (typing || !tokens.length) {
+      tokens.push(entry);
+      tokens.push(k);
+      typing = false;
+    } else {
+      tokens[tokens.length - 1] = k;
+    }
+  } else if (k === "%") {
+    try {
+      entry = cleanNumber(parseFloat(entry) / 100);
+      typing = true;
+    } catch (e) { entry = e.message; failed = true; }
+  } else if (k === "C") {
+    reset();
+  } else if (k === "=") {
+    if (done) { show(); return; }
+    const all = typing || !tokens.length ? tokens.concat([entry]) : tokens.slice();
+    if (all.length < 2) { show(); return; }
+    try {
+      const out = cleanNumber(compute(all));
+      const text = all.filter((t, i) => !(i === all.length - 1 && isOp(t))).map(t => isOp(t) ? t : group(t)).join(" ");
+      history.unshift({ e: text, r: out });
+      history = history.slice(0, 30);
+      saveHistory(); renderHistory();
+      tokens = all.filter((t, i) => !(i === all.length - 1 && isOp(t)));
+      entry = out; typing = false; done = true;
+    } catch (e) {
+      tokens = []; entry = e.message; typing = false; failed = true;
+    }
+  }
+  show();
+}
+
+function backspace() {
+  if (failed || done) { reset(); show(); return; }
+  if (typing) {
+    entry = entry.length > 1 ? entry.slice(0, -1) : "0";
+    if (entry === "0" || entry === "-") { entry = "0"; typing = false; }
+  } else if (tokens.length) {
+    tokens.pop();
+    if (tokens.length) { entry = tokens.pop(); typing = true; } else { entry = "0"; }
+  }
+  show();
+}
+
+function renderHistory() {
+  listEl.innerHTML = "";
+  if (!history.length) {
+    const p = document.createElement("p");
+    p.className = "hempty";
+    p.textContent = "Your calculations will appear here.";
+    listEl.appendChild(p);
+    return;
+  }
+  history.forEach(h => {
+    const b = document.createElement("button");
+    b.className = "hitem"; b.type = "button";
+    b.setAttribute("aria-label", "Use result " + h.r);
+    const a = document.createElement("span"); a.textContent = h.e + " =";
+    const r = document.createElement("span"); r.textContent = group(h.r);
+    b.append(a, r);
+    b.addEventListener("click", () => {
+      reset(); entry = h.r; typing = true; show();
+    });
+    listEl.appendChild(b);
+  });
+}
+
+document.querySelectorAll("button.k").forEach(b => b.addEventListener("click", () => press(b.dataset.k)));
+$("back").addEventListener("click", backspace);
+$("clear").addEventListener("click", () => { history = []; saveHistory(); renderHistory(); });
+
+document.addEventListener("keydown", e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key;
+  if (/^\d$/.test(k) || k === ".") press(k);
+  else if (k === "+") press("+");
+  else if (k === "-") press("−");
+  else if (k === "*" || k === "x" || k === "X") press("×");
+  else if (k === "/") { e.preventDefault(); press("÷"); }
+  else if (k === "%") press("%");
+  else if (k === "Enter" || k === "=") { e.preventDefault(); press("="); }
+  else if (k === "Backspace") backspace();
+  else if (k === "Escape" || k === "c" || k === "C") press("C");
+});
+
+renderHistory(); show();
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => { navigator.serviceWorker.register("sw.js").catch(() => {}); });
+}
+</script>
+</body>
+</html>
